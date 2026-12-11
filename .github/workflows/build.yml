@@ -1,12 +1,12 @@
 name: Build Kapture Wiki SPFx Package
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - '*.zip'
+      - 'Kapture-Employee-Wiki-v1.0.5.31-PDF-Visual-Rendering-Fix.zip'
       - '.github/workflows/build.yml'
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,78 +14,97 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Locate and extract source ZIP
-        id: source
+      - name: Select and verify the exact source archive
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_ZIP="$(find . -maxdepth 1 -type f -name '*.zip' -print | sort | head -n 1)"
-          if [ -z "$SOURCE_ZIP" ]; then
-            echo "No source ZIP found in the repository root."
-            exit 1
-          fi
+          SOURCE_ZIP='Kapture-Employee-Wiki-v1.0.5.31-PDF-Visual-Rendering-Fix.zip'
+          test -s "$SOURCE_ZIP"
+          echo "BUILD_SOURCE_ARCHIVE=$SOURCE_ZIP"
+          unzip -t "$SOURCE_ZIP"
           mkdir -p source
           unzip -q "$SOURCE_ZIP" -d source
-          PROJECT_DIR="$(find source -mindepth 1 -maxdepth 4 -type f -name package.json -printf '%h\n' | head -n 1)"
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "The ZIP does not contain a project package.json."
-            exit 1
-          fi
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Using project directory: $PROJECT_DIR"
+          PROJECT_DIR='source/current'
+          test -f "$PROJECT_DIR/package.json"
           test -f "$PROJECT_DIR/config/package-solution.json"
           test -f "$PROJECT_DIR/src/webparts/kaptureWiki/KaptureWikiWebPart.manifest.json"
+          node - "$PROJECT_DIR" <<'NODE'
+          const fs=require('fs'), path=require('path');
+          const dir=process.argv[2];
+          const pkg=JSON.parse(fs.readFileSync(path.join(dir,'package.json'),'utf8'));
+          const sol=JSON.parse(fs.readFileSync(path.join(dir,'config/package-solution.json'),'utf8'));
+          const manifest=JSON.parse(fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/KaptureWikiWebPart.manifest.json'),'utf8'));
+          const expected='1.0.5.31';
+          if(pkg.version!==expected) throw new Error(`package.json version ${pkg.version}; expected ${expected}`);
+          if(sol.solution.version!==expected) throw new Error(`package-solution version ${sol.solution.version}; expected ${expected}`);
+          if(manifest.version!==expected) throw new Error(`web part manifest version ${manifest.version}; expected ${expected}`);
+          if(sol.solution.id.toLowerCase()!=='a6d2c94e-54a0-4c9d-9a51-3a9b82d6c741') throw new Error('Unexpected solution ID');
+          if(manifest.id.toLowerCase()!=='d741d351-4f73-4bd8-8aef-2a10a6e9c4b1') throw new Error('Unexpected web part ID');
+          const renderer=fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/components/KaptureWiki.tsx'),'utf8');
+          if(!renderer.includes('KAPTURE_PDF_VISUAL_FIRST_V1_0_5_31')) throw new Error('PDF visual-first renderer marker missing from source');
+          console.log('Exact source archive and all source versions verified:',expected);
+          console.log('Solution ID and web part ID verified.');
+          NODE
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Set up Node.js
+      - name: Set up Node.js 18.19.0
         uses: actions/setup-node@v4
         with:
           node-version: '18.19.0'
 
       - name: Install dependencies
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$PROJECT_DIR"
-          npm install --no-audit --no-fund 2>&1
+        run: cd "$PROJECT_DIR" && npm install --no-audit --no-fund
 
       - name: Clean project
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$PROJECT_DIR"
-          npx gulp clean 2>&1
+        run: cd "$PROJECT_DIR" && npx gulp clean
 
-      - name: Build SPFx solution
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$PROJECT_DIR"
-          npx gulp bundle --ship 2>&1
+      - name: Bundle SPFx solution
+        run: cd "$PROJECT_DIR" && npx gulp bundle --ship
 
-      - name: Package SharePoint application
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$PROJECT_DIR"
-          npx gulp package-solution --ship 2>&1
+      - name: Package SharePoint solution
+        run: cd "$PROJECT_DIR" && npx gulp package-solution --ship
 
-      - name: Verify generated package
+      - name: Verify generated SPPKG version, identity and renderer code
         shell: bash
         run: |
           set -euo pipefail
           PACKAGE="$PROJECT_DIR/sharepoint/solution/kapture-wiki.sppkg"
           test -s "$PACKAGE"
+          python - "$PACKAGE" <<'PY'
+          import sys, zipfile, re, pathlib
+          package=pathlib.Path(sys.argv[1])
+          with zipfile.ZipFile(package) as z:
+              manifest=z.read('AppManifest.xml').decode('utf-8')
+              version=re.search(r'\bVersion="([^"]+)"',manifest)
+              product=re.search(r'\bProductID="([^"]+)"',manifest)
+              if not version or version.group(1)!='1.0.5.31':
+                  raise SystemExit(f"SPPKG version mismatch: {version.group(1) if version else 'missing'}")
+              if not product or product.group(1).lower()!='a6d2c94e-54a0-4c9d-9a51-3a9b82d6c741':
+                  raise SystemExit(f"SPPKG solution ID mismatch: {product.group(1) if product else 'missing'}")
+              js=[n for n in z.namelist() if n.endswith('.js') and ('ClientSideAssets/' in n or 'ClientSideAssets\\' in n)]
+              if not js:
+                  raise SystemExit('No compiled client-side JavaScript bundle found in SPPKG')
+              combined=b'\n'.join(z.read(n) for n in js)
+              marker=b'KAPTURE_PDF_VISUAL_FIRST_V1_0_5_31'
+              if marker not in combined:
+                  raise SystemExit('The compiled SPPKG does not contain the v1.0.5.31 PDF renderer marker')
+              print('Verified AppManifest version:',version.group(1))
+              print('Verified solution ID:',product.group(1))
+              print('Verified compiled PDF renderer marker:',marker.decode())
+              print('Compiled JavaScript:',', '.join(js))
+          PY
+          sha256sum "$PACKAGE"
           ls -lh "$PACKAGE"
 
-      - name: Upload SPFx package artifact
+      - name: Upload verified SharePoint package
         uses: actions/upload-artifact@v4
         with:
-          name: kapture-wiki-sppkg
+          name: kapture-wiki-sppkg-v1.0.5.31-PDF-VISUAL-VERIFIED
           path: ${{ env.PROJECT_DIR }}/sharepoint/solution/kapture-wiki.sppkg
           if-no-files-found: error
           retention-days: 14
