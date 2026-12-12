@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'Kapture-Employee-Wiki-v1.0.5.38-Multi-Format-Rendering-Correction.zip'
+      - 'Kapture-Employee-Wiki-v1.0.5.39-PowerPoint-Fidelity.zip'
       - '.github/workflows/build.yml'
 
 permissions:
@@ -19,36 +19,31 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Select and verify the exact source archive
+      - name: Select and verify exact source archive
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_ZIP='Kapture-Employee-Wiki-v1.0.5.38-Multi-Format-Rendering-Correction.zip'
+          SOURCE_ZIP='Kapture-Employee-Wiki-v1.0.5.39-PowerPoint-Fidelity.zip'
           test -s "$SOURCE_ZIP"
-          echo "BUILD_SOURCE_ARCHIVE=$SOURCE_ZIP"
           unzip -t "$SOURCE_ZIP"
           mkdir -p source
           unzip -q "$SOURCE_ZIP" -d source
           PROJECT_DIR='source/current'
           test -f "$PROJECT_DIR/package.json"
-          test -f "$PROJECT_DIR/config/package-solution.json"
-          test -f "$PROJECT_DIR/src/webparts/kaptureWiki/KaptureWikiWebPart.manifest.json"
           node - "$PROJECT_DIR" <<'NODE'
-          const fs=require('fs'), path=require('path');
+          const fs=require('fs'),path=require('path');
           const dir=process.argv[2];
           const pkg=JSON.parse(fs.readFileSync(path.join(dir,'package.json'),'utf8'));
           const sol=JSON.parse(fs.readFileSync(path.join(dir,'config/package-solution.json'),'utf8'));
           const manifest=JSON.parse(fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/KaptureWikiWebPart.manifest.json'),'utf8'));
-          const expected='1.0.5.38';
-          if(pkg.version!==expected) throw new Error(`package.json version ${pkg.version}; expected ${expected}`);
-          if(sol.solution.version!==expected) throw new Error(`package-solution version ${sol.solution.version}; expected ${expected}`);
-          if(manifest.version!==expected) throw new Error(`web part manifest version ${manifest.version}; expected ${expected}`);
+          const expected='1.0.5.39';
+          for (const [name,value] of [['package.json',pkg.version],['package-solution.json',sol.solution.version],['web part manifest',manifest.version]]) if(value!==expected) throw new Error(`${name} version ${value}; expected ${expected}`);
           if(sol.solution.id.toLowerCase()!=='a6d2c94e-54a0-4c9d-9a51-3a9b82d6c741') throw new Error('Unexpected solution ID');
           if(manifest.id.toLowerCase()!=='d741d351-4f73-4bd8-8aef-2a10a6e9c4b1') throw new Error('Unexpected web part ID');
-          const renderer=fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/components/KaptureWiki.tsx'),'utf8');
-          if(!renderer.includes('KAPTURE_MULTIFORMAT_READER_V1_0_5_38')) throw new Error('Hybrid multi-format renderer marker missing from source');
-          console.log('Exact source archive and all source versions verified:',expected);
-          console.log('Solution ID and web part ID verified.');
+          const source=fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/components/KaptureWiki.tsx'),'utf8');
+          if(!source.includes('KAPTURE_PPTX_OFFICE_CANVAS_V1_0_5_39')) throw new Error('PowerPoint Office-canvas correction marker missing');
+          if(!source.includes("if (ext === 'pptx' || ext === 'ppt')")) throw new Error('PPTX/PowerPoint Office viewer route missing');
+          console.log('Verified exact source archive, synchronized versions, solution identity and PPTX viewer route.');
           NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
@@ -69,34 +64,29 @@ jobs:
       - name: Package SharePoint solution
         run: cd "$PROJECT_DIR" && npx gulp package-solution --ship
 
-      - name: Verify generated SPPKG version, identity and renderer code
+      - name: Verify generated SPPKG version, identity and PowerPoint route
         shell: bash
         run: |
           set -euo pipefail
           PACKAGE="$PROJECT_DIR/sharepoint/solution/kapture-wiki.sppkg"
           test -s "$PACKAGE"
           python - "$PACKAGE" <<'PY'
-          import sys, zipfile, re, pathlib
+          import sys,zipfile,re,pathlib
           package=pathlib.Path(sys.argv[1])
           with zipfile.ZipFile(package) as z:
               manifest=z.read('AppManifest.xml').decode('utf-8')
               version=re.search(r'\bVersion="([^"]+)"',manifest)
               product=re.search(r'\bProductID="([^"]+)"',manifest)
-              if not version or version.group(1)!='1.0.5.38':
-                  raise SystemExit(f"SPPKG version mismatch: {version.group(1) if version else 'missing'}")
-              if not product or product.group(1).lower()!='a6d2c94e-54a0-4c9d-9a51-3a9b82d6c741':
-                  raise SystemExit(f"SPPKG solution ID mismatch: {product.group(1) if product else 'missing'}")
+              if not version or version.group(1)!='1.0.5.39': raise SystemExit(f"SPPKG version mismatch: {version.group(1) if version else 'missing'}")
+              if not product or product.group(1).lower()!='a6d2c94e-54a0-4c9d-9a51-3a9b82d6c741': raise SystemExit('SPPKG solution ID mismatch')
               js=[n for n in z.namelist() if n.endswith('.js') and ('ClientSideAssets/' in n or 'ClientSideAssets\\' in n)]
-              if not js:
-                  raise SystemExit('No compiled client-side JavaScript bundle found in SPPKG')
+              if not js: raise SystemExit('No compiled client-side JavaScript bundle found')
               combined=b'\n'.join(z.read(n) for n in js)
-              marker=b'KAPTURE_MULTIFORMAT_READER_V1_0_5_38'
-              if marker not in combined:
-                  raise SystemExit('The compiled SPPKG does not contain the v1.0.5.38 multi-format renderer marker')
-              print('Verified AppManifest version:',version.group(1))
+              marker=b'KAPTURE_PPTX_OFFICE_CANVAS_V1_0_5_39'
+              if marker not in combined: raise SystemExit('Compiled SPPKG is missing the PPTX fidelity correction marker')
+              print('Verified SPPKG version:',version.group(1))
               print('Verified solution ID:',product.group(1))
-              print('Verified compiled multi-format renderer marker:',marker.decode())
-              print('Compiled JavaScript:',', '.join(js))
+              print('Verified compiled PowerPoint route marker.')
           PY
           sha256sum "$PACKAGE"
           ls -lh "$PACKAGE"
@@ -104,7 +94,7 @@ jobs:
       - name: Upload verified SharePoint package
         uses: actions/upload-artifact@v4
         with:
-          name: kapture-wiki-sppkg-v1.0.5.38-MULTIFORMAT-READER-VERIFIED
+          name: kapture-wiki-sppkg-v1.0.5.39-PPTX-FIDELITY-VERIFIED
           path: ${{ env.PROJECT_DIR }}/sharepoint/solution/kapture-wiki.sppkg
           if-no-files-found: error
           retention-days: 14
