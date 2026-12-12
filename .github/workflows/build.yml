@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'Kapture-Employee-Wiki-v1.0.5.36-Editorial-Reader-Experience.zip'
+      - 'Kapture-Employee-Wiki-v1.0.5.37-Editorial-Reader-Experience-Build-Fix.zip'
       - '.github/workflows/build.yml'
 
 permissions:
@@ -23,7 +23,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_ZIP='Kapture-Employee-Wiki-v1.0.5.36-Editorial-Reader-Experience.zip'
+          SOURCE_ZIP='Kapture-Employee-Wiki-v1.0.5.37-Editorial-Reader-Experience-Build-Fix.zip'
           test -s "$SOURCE_ZIP"
           echo "BUILD_SOURCE_ARCHIVE=$SOURCE_ZIP"
           unzip -t "$SOURCE_ZIP"
@@ -39,14 +39,14 @@ jobs:
           const pkg=JSON.parse(fs.readFileSync(path.join(dir,'package.json'),'utf8'));
           const sol=JSON.parse(fs.readFileSync(path.join(dir,'config/package-solution.json'),'utf8'));
           const manifest=JSON.parse(fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/KaptureWikiWebPart.manifest.json'),'utf8'));
-          const expected='1.0.5.36';
+          const expected='1.0.5.37';
           if(pkg.version!==expected) throw new Error(`package.json version ${pkg.version}; expected ${expected}`);
           if(sol.solution.version!==expected) throw new Error(`package-solution version ${sol.solution.version}; expected ${expected}`);
           if(manifest.version!==expected) throw new Error(`web part manifest version ${manifest.version}; expected ${expected}`);
           if(sol.solution.id.toLowerCase()!=='a6d2c94e-54a0-4c9d-9a51-3a9b82d6c741') throw new Error('Unexpected solution ID');
           if(manifest.id.toLowerCase()!=='d741d351-4f73-4bd8-8aef-2a10a6e9c4b1') throw new Error('Unexpected web part ID');
           const renderer=fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/components/KaptureWiki.tsx'),'utf8');
-          if(!renderer.includes('KAPTURE_PDF_HYBRID_V1_0_5_36')) throw new Error('Hybrid PDF renderer marker missing from source');
+          if(!renderer.includes('KAPTURE_PDF_HYBRID_V1_0_5_37')) throw new Error('Hybrid PDF renderer marker missing from source');
           console.log('Exact source archive and all source versions verified:',expected);
           console.log('Solution ID and web part ID verified.');
           NODE
@@ -82,7 +82,7 @@ jobs:
               manifest=z.read('AppManifest.xml').decode('utf-8')
               version=re.search(r'\bVersion="([^"]+)"',manifest)
               product=re.search(r'\bProductID="([^"]+)"',manifest)
-              if not version or version.group(1)!='1.0.5.36':
+              if not version or version.group(1)!='1.0.5.37':
                   raise SystemExit(f"SPPKG version mismatch: {version.group(1) if version else 'missing'}")
               if not product or product.group(1).lower()!='a6d2c94e-54a0-4c9d-9a51-3a9b82d6c741':
                   raise SystemExit(f"SPPKG solution ID mismatch: {product.group(1) if product else 'missing'}")
@@ -90,9 +90,9 @@ jobs:
               if not js:
                   raise SystemExit('No compiled client-side JavaScript bundle found in SPPKG')
               combined=b'\n'.join(z.read(n) for n in js)
-              marker=b'KAPTURE_PDF_HYBRID_V1_0_5_36'
+              marker=b'KAPTURE_PDF_HYBRID_V1_0_5_37'
               if marker not in combined:
-                  raise SystemExit('The compiled SPPKG does not contain the v1.0.5.36 PDF renderer marker')
+                  raise SystemExit('The compiled SPPKG does not contain the v1.0.5.37 PDF renderer marker')
               print('Verified AppManifest version:',version.group(1))
               print('Verified solution ID:',product.group(1))
               print('Verified compiled PDF renderer marker:',marker.decode())
@@ -104,7 +104,7 @@ jobs:
       - name: Upload verified SharePoint package
         uses: actions/upload-artifact@v4
         with:
-          name: kapture-wiki-sppkg-v1.0.5.36-SEMANTIC-PDF-EXPERIENCE-VERIFIED
+          name: kapture-wiki-sppkg-v1.0.5.37-SEMANTIC-PDF-EXPERIENCE-VERIFIED
           path: ${{ env.PROJECT_DIR }}/sharepoint/solution/kapture-wiki.sppkg
           if-no-files-found: error
           retention-days: 14
