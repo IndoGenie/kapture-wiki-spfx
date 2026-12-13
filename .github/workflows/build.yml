@@ -1,16 +1,13 @@
 name: Build Kapture Wiki SPFx Package
-
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - 'Kapture-Employee-Wiki-v1.0.5.43-*.zip'
+      - 'Kapture-Employee-Wiki-v1.0.5.44-*.zip'
       - '.github/workflows/build.yml'
-
 permissions:
   contents: read
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -18,96 +15,76 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Select and verify v1.0.5.43 source archive
+      - name: Select and verify v1.0.5.44 source archive
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_ZIP="$(find . -maxdepth 1 -type f -name 'Kapture-Employee-Wiki-v1.0.5.43-*.zip' -print -quit)"
-          if [ -z "$SOURCE_ZIP" ]; then
-            echo "::error::No v1.0.5.43 source ZIP found in the repository root."
-            exit 1
-          fi
+          SOURCE_ZIP="$(find . -maxdepth 1 -type f -name 'Kapture-Employee-Wiki-v1.0.5.44-*.zip' -print -quit)"
+          if [ -z "$SOURCE_ZIP" ]; then echo "::error::No v1.0.5.44 source ZIP found."; exit 1; fi
           unzip -t "$SOURCE_ZIP"
           mkdir -p source
           unzip -q "$SOURCE_ZIP" -d source
           PROJECT_DIR='source/current'
           test -f "$PROJECT_DIR/package.json"
           node - "$PROJECT_DIR" <<'NODE'
-          const fs=require('fs'),path=require('path');
-          const dir=process.argv[2];
+          const fs=require('fs'),path=require('path'),dir=process.argv[2];
           const pkg=JSON.parse(fs.readFileSync(path.join(dir,'package.json'),'utf8'));
           const sol=JSON.parse(fs.readFileSync(path.join(dir,'config/package-solution.json'),'utf8'));
           const manifest=JSON.parse(fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/KaptureWikiWebPart.manifest.json'),'utf8'));
-          const expected='1.0.5.43';
-          for (const [name,value] of [['package.json',pkg.version],['package-solution.json',sol.solution.version],['web part manifest',manifest.version]]) {
-            if(value!==expected) throw new Error(`${name} version ${value}; expected ${expected}`);
-          }
+          const expected='1.0.5.44';
+          for (const [n,v] of [['package.json',pkg.version],['solution',sol.solution.version],['manifest',manifest.version]]) if(v!==expected) throw new Error(`${n} version mismatch: ${v}`);
           if(sol.solution.id.toLowerCase()!=='a6d2c94e-54a0-4c9d-9a51-3a9b82d6c741') throw new Error('Unexpected solution ID');
           if(manifest.id.toLowerCase()!=='d741d351-4f73-4bd8-8aef-2a10a6e9c4b1') throw new Error('Unexpected web part ID');
           const source=fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/components/KaptureWiki.tsx'),'utf8');
-          if(!source.includes('KAPTURE_PPTX_IN_PORTAL_DOC_EMBED_V1_0_5_43')) throw new Error('New in-portal PowerPoint renderer marker missing');
-          if(!source.includes('/_layouts/15/Doc.aspx?sourcedoc=') || !source.includes('action=embedview')) throw new Error('Native SharePoint Doc.aspx embed-view route missing');
-          if(source.includes('WopiFrame.aspx')) throw new Error('Obsolete WopiFrame.aspx route remains in the PowerPoint renderer');
-          if(!source.includes('GetFileByServerRelativePath(decodedurl=') || !source.includes('?$select=UniqueId,Name,ServerRelativeUrl')) throw new Error('PowerPoint must resolve UniqueId from the SP.File object');
-          if(source.includes('/ListItemAllFields?$select=UniqueId')) throw new Error('Incorrect ListItemAllFields UniqueId lookup remains in the PowerPoint path');
-          if(!source.includes('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')) throw new Error('PowerPoint file UniqueId validation missing');
-          const styles=fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/components/KaptureWiki.module.scss'),'utf8');
-          if(!styles.includes('aspect-ratio:16 / 9')) throw new Error('Responsive 16:9 PowerPoint canvas styling missing');
-          if(!styles.includes('.presentationFrame iframe')) throw new Error('PowerPoint iframe styling missing');
-          console.log('Verified v1.0.5.43 source, SP.File identity lookup, native Doc.aspx embed route and responsive presentation canvas.');
+          if(!source.includes('KAPTURE_PPTX_MICROSOFT_GENERATED_EMBED_V1_0_5_44')) throw new Error('Embed renderer marker missing');
+          if(!source.includes('/_layouts/15/Doc.aspx?sourcedoc={${uniqueId}}&action=embedview&wdAr=1.7777777777777777')) throw new Error('Exact Microsoft embed URL missing');
+          if(source.includes('&file=${encodeURIComponent(file.Name)}&action=embedview')) throw new Error('Unexpected extra file parameter');
+          if(!source.includes('GetFileByServerRelativePath(decodedurl=') || !source.includes('?$select=UniqueId,Name,ServerRelativeUrl')) throw new Error('Dynamic SP.File identity lookup missing');
+          if(!source.includes('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')) throw new Error('GUID validation missing');
+          const css=fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/components/KaptureWiki.module.scss'),'utf8');
+          if(!css.includes('.presentationFrame { position:relative;') || !css.includes('aspect-ratio:16 / 9')) throw new Error('Responsive 16:9 presentation styling missing');
+          console.log('Source verification passed for v1.0.5.44.');
           NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
       - name: Set up Node.js 18.19.0
         uses: actions/setup-node@v4
         with:
           node-version: '18.19.0'
-
       - name: Install dependencies
         run: cd "$PROJECT_DIR" && npm install --no-audit --no-fund
-
       - name: Clean project
         run: cd "$PROJECT_DIR" && npx gulp clean
-
       - name: Bundle SPFx solution
         run: cd "$PROJECT_DIR" && npx gulp bundle --ship
-
       - name: Package SharePoint solution
         run: cd "$PROJECT_DIR" && npx gulp package-solution --ship
-
-      - name: Verify generated SPPKG version, identity and in-portal PowerPoint renderer
+      - name: Verify generated SPPKG
         shell: bash
         run: |
           set -euo pipefail
           PACKAGE="$PROJECT_DIR/sharepoint/solution/kapture-wiki.sppkg"
           test -s "$PACKAGE"
           python - "$PACKAGE" <<'PY'
-          import sys,zipfile,re,pathlib
-          package=pathlib.Path(sys.argv[1])
-          with zipfile.ZipFile(package) as z:
+          import sys,zipfile,re
+          with zipfile.ZipFile(sys.argv[1]) as z:
               manifest=z.read('AppManifest.xml').decode('utf-8')
-              version=re.search(r'\bVersion="([^"]+)"',manifest)
-              product=re.search(r'\bProductID="([^"]+)"',manifest)
-              if not version or version.group(1)!='1.0.5.43': raise SystemExit(f"SPPKG version mismatch: {version.group(1) if version else 'missing'}")
-              if not product or product.group(1).lower()!='a6d2c94e-54a0-4c9d-9a51-3a9b82d6c741': raise SystemExit('SPPKG solution ID mismatch')
-              js=[n for n in z.namelist() if n.endswith('.js') and ('ClientSideAssets/' in n or 'ClientSideAssets\\' in n)]
+              v=re.search(r'\bVersion="([^"]+)"',manifest)
+              p=re.search(r'\bProductID="([^"]+)"',manifest)
+              if not v or v.group(1)!='1.0.5.44': raise SystemExit('SPPKG version mismatch')
+              if not p or p.group(1).lower()!='a6d2c94e-54a0-4c9d-9a51-3a9b82d6c741': raise SystemExit('SPPKG solution ID mismatch')
+              js=[n for n in z.namelist() if n.endswith('.js') and 'ClientSideAssets/' in n]
               if not js: raise SystemExit('No compiled client-side JavaScript bundle found')
-              combined=b'\n'.join(z.read(n) for n in js)
-              for token in (b'KAPTURE_PPTX_IN_PORTAL_DOC_EMBED_V1_0_5_43', b'Doc.aspx', b'action=embedview'):
-                  if token not in combined: raise SystemExit(f'Compiled SPPKG is missing PowerPoint renderer token: {token.decode()}')
-              if b'WopiFrame.aspx' in combined: raise SystemExit('Obsolete WopiFrame.aspx route found in compiled SPPKG')
-              print('Verified SPPKG version:',version.group(1))
-              print('Verified solution ID:',product.group(1))
-              print('Verified compiled native PowerPoint embed renderer.')
+              data=b'\n'.join(z.read(n) for n in js)
+              for token in [b'KAPTURE_PPTX_MICROSOFT_GENERATED_EMBED_V1_0_5_44',b'Doc.aspx',b'action=embedview',b'wdAr=1.7777777777777777']:
+                  if token not in data: raise SystemExit('Compiled bundle missing '+token.decode())
+              print('SPPKG version, solution ID and PowerPoint embed renderer verified.')
           PY
           sha256sum "$PACKAGE"
           ls -lh "$PACKAGE"
-
       - name: Upload verified SharePoint package
         uses: actions/upload-artifact@v4
         with:
-          name: kapture-wiki-sppkg-v1.0.5.43-in-portal-powerpoint
+          name: kapture-wiki-sppkg-v1.0.5.44-microsoft-embed-code-fix
           path: ${{ env.PROJECT_DIR }}/sharepoint/solution/kapture-wiki.sppkg
           if-no-files-found: error
           retention-days: 14
