@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'Kapture-Employee-Wiki-v1.0.5.45-*.zip'
+      - 'Kapture-Employee-Wiki-v1.0.5.45-PowerPoint-Render-First-CORRECTED.zip'
       - '.github/workflows/build.yml'
 permissions:
   contents: read
@@ -15,12 +15,12 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Select and verify v1.0.5.45 source archive
+      - name: Select and verify corrected v1.0.5.45 source archive
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_ZIP="$(find . -maxdepth 1 -type f -name 'Kapture-Employee-Wiki-v1.0.5.45-*.zip' -print -quit)"
-          if [ -z "$SOURCE_ZIP" ]; then echo "::error::No v1.0.5.45 source ZIP found."; exit 1; fi
+          SOURCE_ZIP="$(find . -maxdepth 1 -type f -name 'Kapture-Employee-Wiki-v1.0.5.45-PowerPoint-Render-First-CORRECTED.zip' -print -quit)"
+          if [ -z "$SOURCE_ZIP" ]; then echo "::error::Corrected v1.0.5.45 source ZIP not found."; exit 1; fi
           unzip -t "$SOURCE_ZIP"
           mkdir -p source
           unzip -q "$SOURCE_ZIP" -d source
@@ -89,7 +89,7 @@ jobs:
       - name: Upload verified SharePoint package
         uses: actions/upload-artifact@v4
         with:
-          name: kapture-wiki-sppkg-v1.0.5.45-powerpoint-render-first
+          name: kapture-wiki-sppkg-v1.0.5.45-powerpoint-render-first-verified
           path: ${{ env.PROJECT_DIR }}/sharepoint/solution/kapture-wiki.sppkg
           if-no-files-found: error
           retention-days: 14
