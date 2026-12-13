@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'Kapture-Employee-Wiki-v1.0.5.41-PowerPoint-WOPI-Viewer-Fix.zip'
+      - 'Kapture-Employee-Wiki-v1.0.5.42-PowerPoint-File-Identity-Fix.zip'
       - '.github/workflows/build.yml'
 
 permissions:
@@ -23,7 +23,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_ZIP='Kapture-Employee-Wiki-v1.0.5.41-PowerPoint-WOPI-Viewer-Fix.zip'
+          SOURCE_ZIP='Kapture-Employee-Wiki-v1.0.5.42-PowerPoint-File-Identity-Fix.zip'
           test -s "$SOURCE_ZIP"
           unzip -t "$SOURCE_ZIP"
           mkdir -p source
@@ -36,13 +36,16 @@ jobs:
           const pkg=JSON.parse(fs.readFileSync(path.join(dir,'package.json'),'utf8'));
           const sol=JSON.parse(fs.readFileSync(path.join(dir,'config/package-solution.json'),'utf8'));
           const manifest=JSON.parse(fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/KaptureWikiWebPart.manifest.json'),'utf8'));
-          const expected='1.0.5.41';
+          const expected='1.0.5.42';
           for (const [name,value] of [['package.json',pkg.version],['package-solution.json',sol.solution.version],['web part manifest',manifest.version]]) if(value!==expected) throw new Error(`${name} version ${value}; expected ${expected}`);
           if(sol.solution.id.toLowerCase()!=='a6d2c94e-54a0-4c9d-9a51-3a9b82d6c741') throw new Error('Unexpected solution ID');
           if(manifest.id.toLowerCase()!=='d741d351-4f73-4bd8-8aef-2a10a6e9c4b1') throw new Error('Unexpected web part ID');
           const source=fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/components/KaptureWiki.tsx'),'utf8');
-          if(!source.includes('KAPTURE_PPTX_WOPIFRAME_CANVAS_V1_0_5_41')) throw new Error('PowerPoint runtime renderer marker missing from source');
+          if(!source.includes('KAPTURE_PPTX_WOPIFRAME_FILE_UNIQUEID_V1_0_5_42')) throw new Error('PowerPoint runtime renderer marker missing from source');
           if(!source.includes("if (ext === 'pptx' || ext === 'ppt')")) throw new Error('PPTX/PowerPoint Office viewer route missing');
+          if(!source.includes('GetFileByServerRelativePath(decodedurl=') || !source.includes('?$select=UniqueId,Name,ServerRelativeUrl')) throw new Error('PowerPoint must resolve UniqueId from the SP.File object');
+          if(source.includes("/ListItemAllFields?$select=UniqueId")) throw new Error('Incorrect ListItemAllFields UniqueId lookup remains in the PowerPoint path');
+          if(!source.includes('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')) throw new Error('PowerPoint file UniqueId validation missing');
           if(!source.includes('WopiFrame.aspx') || !source.includes('embedview') || !source.includes('wdSlideIndex') || !source.includes('wdStartOn')) throw new Error('SharePoint WOPI PowerPoint viewer route is incomplete');
           console.log('Verified exact source archive, synchronized versions, solution identity and PowerPoint WOPI viewer implementation.');
           NODE
@@ -78,12 +81,12 @@ jobs:
               manifest=z.read('AppManifest.xml').decode('utf-8')
               version=re.search(r'\bVersion="([^"]+)"',manifest)
               product=re.search(r'\bProductID="([^"]+)"',manifest)
-              if not version or version.group(1)!='1.0.5.41': raise SystemExit(f"SPPKG version mismatch: {version.group(1) if version else 'missing'}")
+              if not version or version.group(1)!='1.0.5.42': raise SystemExit(f"SPPKG version mismatch: {version.group(1) if version else 'missing'}")
               if not product or product.group(1).lower()!='a6d2c94e-54a0-4c9d-9a51-3a9b82d6c741': raise SystemExit('SPPKG solution ID mismatch')
               js=[n for n in z.namelist() if n.endswith('.js') and ('ClientSideAssets/' in n or 'ClientSideAssets\\' in n)]
               if not js: raise SystemExit('No compiled client-side JavaScript bundle found')
               combined=b'\n'.join(z.read(n) for n in js)
-              marker=b'KAPTURE_PPTX_WOPIFRAME_CANVAS_V1_0_5_41'
+              marker=b'KAPTURE_PPTX_WOPIFRAME_FILE_UNIQUEID_V1_0_5_42'
               if marker not in combined: raise SystemExit('Compiled SPPKG is missing the PowerPoint runtime renderer marker')
               for required in (b'WopiFrame.aspx', b'embedview', b'wdSlideIndex', b'wdStartOn'):
                   if required not in combined: raise SystemExit(f'Compiled SPPKG is missing PowerPoint viewer route token: {required.decode()}')
@@ -97,7 +100,7 @@ jobs:
       - name: Upload verified SharePoint package
         uses: actions/upload-artifact@v4
         with:
-          name: kapture-wiki-sppkg-v1.0.5.40-PPTX-FIDELITY-VERIFIED
+          name: kapture-wiki-sppkg-v1.0.5.42-PPTX-FILE-IDENTITY-VERIFIED
           path: ${{ env.PROJECT_DIR }}/sharepoint/solution/kapture-wiki.sppkg
           if-no-files-found: error
           retention-days: 14
