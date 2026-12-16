@@ -81,7 +81,7 @@ jobs:
               manifest=z.read('AppManifest.xml').decode('utf-8')
               v=re.search(r'\bVersion="([^"]+)"',manifest)
               p=re.search(r'\bProductID="([^"]+)"',manifest)
-              if not v or v.group(1)!='1.0.5.46': raise SystemExit('SPPKG version mismatch')
+              if not v or v.group(1)!='1.0.5.47': raise SystemExit('SPPKG version mismatch')
               if not p or p.group(1).lower()!='a6d2c94e-54a0-4c9d-9a51-3a9b82d6c741': raise SystemExit('SPPKG solution ID mismatch')
               js=[n for n in z.namelist() if n.endswith('.js') and 'ClientSideAssets/' in n]
               if not js: raise SystemExit('No compiled client-side JavaScript bundle found')
