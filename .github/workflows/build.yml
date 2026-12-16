@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'Kapture-Employee-Wiki-v1.0.5.46-*.zip'
+      - 'Kapture-Employee-Wiki-v1.0.5.47-*.zip'
       - '.github/workflows/build.yml'
 permissions:
   contents: read
@@ -15,12 +15,12 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Select and verify v1.0.5.46 source archive
+      - name: Select and verify v1.0.5.47 source archive
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_ZIP="$(find . -maxdepth 1 -type f -name 'Kapture-Employee-Wiki-v1.0.5.46-*.zip' -print -quit)"
-          if [ -z "$SOURCE_ZIP" ]; then echo "::error::No v1.0.5.46 source ZIP found."; exit 1; fi
+          SOURCE_ZIP="$(find . -maxdepth 1 -type f -name 'Kapture-Employee-Wiki-v1.0.5.47-*.zip' -print -quit)"
+          if [ -z "$SOURCE_ZIP" ]; then echo "::error::No v1.0.5.47 source ZIP found."; exit 1; fi
           unzip -t "$SOURCE_ZIP"
           mkdir -p source
           unzip -q "$SOURCE_ZIP" -d source
@@ -31,13 +31,18 @@ jobs:
           const pkg=JSON.parse(fs.readFileSync(path.join(dir,'package.json'),'utf8'));
           const sol=JSON.parse(fs.readFileSync(path.join(dir,'config/package-solution.json'),'utf8'));
           const manifest=JSON.parse(fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/KaptureWikiWebPart.manifest.json'),'utf8'));
-          const expected='1.0.5.46';
+          const expected='1.0.5.47';
           for (const [n,v] of [['package.json',pkg.version],['solution',sol.solution.version],['manifest',manifest.version]]) if(v!==expected) throw new Error(`${n} version mismatch: ${v}`);
           if(sol.solution.id.toLowerCase()!=='a6d2c94e-54a0-4c9d-9a51-3a9b82d6c741') throw new Error('Unexpected solution ID');
           if(manifest.id.toLowerCase()!=='d741d351-4f73-4bd8-8aef-2a10a6e9c4b1') throw new Error('Unexpected web part ID');
           const source=fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/components/KaptureWiki.tsx'),'utf8');
-          if(!source.includes('KAPTURE_PPTX_RENDER_FIRST_V1_0_5_46')) throw new Error('Embed renderer marker missing');
-          if(!source.includes('/_layouts/15/Doc.aspx?sourcedoc={${uniqueId}}&action=embedview&wdAr=1.7777777777777777')) throw new Error('Exact Microsoft embed URL missing');
+          if(!source.includes('KAPTURE_PPTX_RENDER_FIRST_V1_0_5_46')) throw new Error('PowerPoint render-first continuity marker missing');
+          if(!source.includes('KAPTURE_OFFICE_DOCUMENT_RENDER_FIRST_V1_0_5_47')) throw new Error('Original Office document renderer marker missing');
+          if(!source.includes('KAPTURE_PDF_ORIGINAL_VIEWER_V1_0_5_47')) throw new Error('Original PDF viewer marker missing');
+          if(!source.includes("['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx']")) throw new Error('Office file type routing missing');
+          if(!source.includes("new Blob([pdfBlob], { type: 'application/pdf' })")) throw new Error('Original PDF Blob viewer missing');
+          if(!source.includes('download.aspx?SourceUrl=')) throw new Error('Download original action missing');
+          if(!source.includes('Doc.aspx?sourcedoc={${uniqueId}}&action=embedview') || !source.includes('&wdAr=1.7777777777777777')) throw new Error('Exact Microsoft embed URL missing');
           if(source.includes('&file=${encodeURIComponent(file.Name)}&action=embedview')) throw new Error('Unexpected extra file parameter');
           if(!source.includes('Length,UniqueId&$orderby=')) throw new Error('SP.File.UniqueId missing from repository file discovery');
           if(!source.includes('loadPowerPointOutline(file, requestId)')) throw new Error('Asynchronous outline extraction missing');
@@ -48,8 +53,8 @@ jobs:
           if(!source.includes('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')) throw new Error('GUID validation missing');
           const css=fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/components/KaptureWiki.module.scss'),'utf8');
           const finalViewportRules=css.slice(css.lastIndexOf('/* v1.0.5.46 — PowerPoint viewport sizing correction'));
-          if(!finalViewportRules.includes('.presentationFrame iframe') || !finalViewportRules.includes('height: 100% !important;') || !finalViewportRules.includes('min-height: 0 !important;') || !finalViewportRules.includes('aspect-ratio: 16 / 9 !important;') || finalViewportRules.includes('min-height:720px')) throw new Error('PowerPoint iframe viewport sizing regression check failed');
-          console.log('Source verification passed for v1.0.5.46.');
+          if(!finalViewportRules.includes('.originalDocumentFrame') || !finalViewportRules.includes('height:min(84vh, 1100px)') || !finalViewportRules.includes('.presentationFrame iframe') || !finalViewportRules.includes('height: 100% !important;') || !finalViewportRules.includes('min-height: 0 !important;') || !finalViewportRules.includes('aspect-ratio: 16 / 9 !important;') || finalViewportRules.includes('min-height:720px')) throw new Error('PowerPoint iframe viewport sizing regression check failed');
+          console.log('Source verification passed for v1.0.5.47.');
           NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
       - name: Set up Node.js 18.19.0
@@ -81,16 +86,16 @@ jobs:
               js=[n for n in z.namelist() if n.endswith('.js') and 'ClientSideAssets/' in n]
               if not js: raise SystemExit('No compiled client-side JavaScript bundle found')
               data=b'\n'.join(z.read(n) for n in js)
-              for token in [b'KAPTURE_PPTX_RENDER_FIRST_V1_0_5_46',b'Doc.aspx',b'action=embedview',b'wdAr=1.7777777777777777']:
+              for token in [b'KAPTURE_PPTX_RENDER_FIRST_V1_0_5_46',b'KAPTURE_OFFICE_DOCUMENT_RENDER_FIRST_V1_0_5_47',b'KAPTURE_PDF_ORIGINAL_VIEWER_V1_0_5_47',b'Doc.aspx',b'action=embedview',b'wdAr=1.7777777777777777',b'application/pdf',b'download.aspx?SourceUrl=']:
                   if token not in data: raise SystemExit('Compiled bundle missing '+token.decode())
-              print('SPPKG version, solution ID and PowerPoint embed renderer verified.')
+              print('SPPKG version, solution ID and original PDF and Office document viewers verified.')
           PY
           sha256sum "$PACKAGE"
           ls -lh "$PACKAGE"
       - name: Upload verified SharePoint package
         uses: actions/upload-artifact@v4
         with:
-          name: kapture-wiki-sppkg-v1.0.5.46-powerpoint-viewport-fix
+          name: kapture-wiki-sppkg-v1.0.5.47-original-document-rendering
           path: ${{ env.PROJECT_DIR }}/sharepoint/solution/kapture-wiki.sppkg
           if-no-files-found: error
           retention-days: 14
