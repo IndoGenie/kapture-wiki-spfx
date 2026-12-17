@@ -43,7 +43,7 @@ jobs:
           }
           if(sol.solution.version!==expected) throw new Error(`solution version mismatch: ${sol.solution.version}`);
           const verifier=fs.readFileSync(path.join(dir,'scripts/verify-sppkg.py'),'utf8');
-          if(!verifier.includes(`EXPECTED_VERSION = \"${expected}\"`)) throw new Error('SPPKG verifier expected version is stale or inconsistent.');
+          if(!verifier.includes('EXPECTED_VERSION = "' + expected + '"')) throw new Error('SPPKG verifier expected version is stale or inconsistent.');
           if(sol.solution.id.toLowerCase()!=='a6d2c94e-54a0-4c9d-9a51-3a9b82d6c741') throw new Error('Unexpected SharePoint solution ID');
           if(manifest.id.toLowerCase()!=='d741d351-4f73-4bd8-8aef-2a10a6e9c4b1') throw new Error('Unexpected Wiki web part ID');
           const source=fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/components/KaptureWiki.tsx'),'utf8');
