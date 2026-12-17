@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'Kapture-Employee-Wiki-v1.0.5.53-*.zip'
+      - 'Kapture-Employee-Wiki-v1.0.5.53-WIKIPEDIA-ARTICLE-EXPERIENCE-FIX2.zip'
       - '.github/workflows/build.yml'
 permissions:
   contents: read
@@ -20,9 +20,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_ZIP="$(find . -maxdepth 1 -type f -name 'Kapture-Employee-Wiki-v1.0.5.53-*.zip' -print -quit)"
-          if [ -z "$SOURCE_ZIP" ]; then
-            echo "::error::No v1.0.5.53 source ZIP found in repository root."
+          SOURCE_ZIP="$(find . -maxdepth 1 -type f -name 'Kapture-Employee-Wiki-v1.0.5.53-WIKIPEDIA-ARTICLE-EXPERIENCE-FIX2.zip' -print -quit)"
+          if [ ! -f "$SOURCE_ZIP" ]; then
+            echo "::error::Required FIX2 source ZIP is missing: $SOURCE_ZIP"
             exit 1
           fi
           unzip -t "$SOURCE_ZIP"
@@ -46,6 +46,7 @@ jobs:
           if(manifest.id.toLowerCase()!=='d741d351-4f73-4bd8-8aef-2a10a6e9c4b1') throw new Error('Unexpected Wiki web part ID');
           const source=fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/components/KaptureWiki.tsx'),'utf8');
           const css=fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/components/KaptureWiki.module.scss'),'utf8');
+          if(source.includes('toggleWikiExperience')) throw new Error('Stale source archive detected: unused toggleWikiExperience method is still present. Commit the exact FIX2 source ZIP.');
           for(const marker of [
             'KAPTURE_PPTX_RENDER_FIRST_V1_0_5_46',
             'KAPTURE_OFFICE_DOCUMENT_RENDER_FIRST_V1_0_5_47',
@@ -66,7 +67,7 @@ jobs:
           if(!source.includes('/_layouts/15/Doc.aspx?sourcedoc={${uniqueId}}&action=embedview')) throw new Error('Existing Office viewer URL missing');
           if(!source.includes('`${officeBase}&wdAr=1.7777777777777777`')) throw new Error('Existing PowerPoint aspect-ratio URL missing');
           if(source.includes("new Blob([pdfBlob], { type: 'application/pdf' })")) throw new Error('Legacy embedded PDF viewer route is still present');
-          console.log('Source verification passed: v1.0.5.53, default Wikipedia-style article experience, semantic PDF/Excel/PPTX pipelines, legacy DOC/PPT fallbacks and preserved IDs.');
+          console.log('Source verification passed: exact FIX2 source, no unused toggle handler, v1.0.5.53, default Wikipedia-style article experience, semantic PDF/Excel/PPTX pipelines, legacy DOC/PPT fallbacks and preserved IDs.');
           NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
