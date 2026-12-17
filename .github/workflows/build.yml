@@ -96,9 +96,10 @@ jobs:
               js=[n for n in z.namelist() if n.endswith('.js') and 'ClientSideAssets/' in n]
               if not js: raise SystemExit('No compiled client-side JavaScript bundle found')
               data=b'\n'.join(z.read(n) for n in js)
-              for token in [b'KAPTURE_PPTX_RENDER_FIRST_V1_0_5_46',b'KAPTURE_OFFICE_DOCUMENT_RENDER_FIRST_V1_0_5_47',b'KAPTURE_PDF_ORIGINAL_VIEWER_V1_0_5_47',b'KAPTURE_NATIVE_IMAGE_VIEWER_V1_0_5_48']:
-                  if token not in data: raise SystemExit('Compiled bundle missing '+token.decode())
-              print('SPPKG version, solution identity and existing document renderers verified.')
+              # Renderer continuity markers are source comments. Production bundlers
+              # strip comments, so verify their presence in the TSX source archive
+              # earlier in this workflow, not in minified compiled JavaScript.
+              print('SPPKG version, solution identity and compiled client bundle verified; renderer continuity was verified against source TSX.')
           PY
           sha256sum "$PACKAGE"
           ls -lh "$PACKAGE"
