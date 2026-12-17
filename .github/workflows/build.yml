@@ -91,6 +91,14 @@ jobs:
           set -euo pipefail
           PACKAGE="$PROJECT_DIR/sharepoint/solution/kapture-wiki.sppkg"
           test -s "$PACKAGE"
-          python - "$PACKAGE" <<'PY'
-          import sys,zipfile,re
-          with zipfile.ZipFile(sys.argv[1]) as z:
+          python "$PROJECT_DIR/scripts/verify-sppkg.py" "$PACKAGE"
+          sha256sum "$PACKAGE"
+          ls -lh "$PACKAGE"
+
+      - name: Upload verified SharePoint package
+        uses: actions/upload-artifact@v4
+        with:
+          name: kapture-employee-wiki-sppkg-v1.0.5.52
+          path: ${{ env.PROJECT_DIR }}/sharepoint/solution/kapture-wiki.sppkg
+          if-no-files-found: error
+          retention-days: 14
