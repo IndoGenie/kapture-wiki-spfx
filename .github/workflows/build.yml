@@ -1,10 +1,10 @@
-name: Build Kapture Employee Wiki v1.0.5.55
+name: Build Kapture Employee Wiki v1.0.5.56
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - 'Kapture-Employee-Wiki-v1.0.5.55-FULL-WIDTH-LAYOUT.zip'
+      - 'Kapture-Employee-Wiki-v1.0.5.56-VIEWPORT-WIDE-LAYOUT.zip'
       - '.github/workflows/build.yml'
 permissions:
   contents: read
@@ -16,13 +16,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Select and verify v1.0.5.55 full-width source archive
+      - name: Select and verify v1.0.5.56 viewport-wide source archive
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_ZIP="$(find . -maxdepth 1 -type f -name 'Kapture-Employee-Wiki-v1.0.5.55-FULL-WIDTH-LAYOUT.zip' -print -quit)"
+          SOURCE_ZIP="$(find . -maxdepth 1 -type f -name 'Kapture-Employee-Wiki-v1.0.5.56-VIEWPORT-WIDE-LAYOUT.zip' -print -quit)"
           if [ ! -f "$SOURCE_ZIP" ]; then
-            echo "::error::Required FULL-WIDTH-LAYOUT source ZIP is missing: $SOURCE_ZIP"
+            echo "::error::Required VIEWPORT-WIDE-LAYOUT source ZIP is missing: $SOURCE_ZIP"
             exit 1
           fi
           unzip -t "$SOURCE_ZIP"
@@ -36,7 +36,7 @@ jobs:
           const pkg=JSON.parse(fs.readFileSync(path.join(dir,'package.json'),'utf8'));
           const sol=JSON.parse(fs.readFileSync(path.join(dir,'config/package-solution.json'),'utf8'));
           const manifest=JSON.parse(fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/KaptureWikiWebPart.manifest.json'),'utf8'));
-          const expected='1.0.5.55';
+          const expected='1.0.5.56';
           const versionParts=String(sol.solution.version).split('.'); if(versionParts.length!==4 || versionParts.some(part=>!part || [...part].some(ch=>ch<'0'||ch>'9'))) throw new Error('SPFx solution version must contain exactly four numeric components');
           for (const [n,v] of [['package.json',pkg.version],['manifest',manifest.version]]) {
             if(v!==expected) throw new Error(`${n} version mismatch: ${v}`);
@@ -47,7 +47,7 @@ jobs:
           if(manifest.id.toLowerCase()!=='d741d351-4f73-4bd8-8aef-2a10a6e9c4b1') throw new Error('Unexpected Wiki web part ID');
           const source=fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/components/KaptureWiki.tsx'),'utf8');
           const css=fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/components/KaptureWiki.module.scss'),'utf8');
-          if(source.includes('toggleWikiExperience')) throw new Error('Stale source archive detected: unused toggleWikiExperience method is still present. Commit the exact FULL-WIDTH-LAYOUT source ZIP.');
+          if(source.includes('toggleWikiExperience')) throw new Error('Stale source archive detected: unused toggleWikiExperience method is still present. Commit the exact VIEWPORT-WIDE-LAYOUT source ZIP.');
           for(const marker of [
             'KAPTURE_PPTX_NATIVE_OFFICE_VIEWER_V1_0_5_54',
             'KAPTURE_OFFICE_DOCUMENT_RENDER_FIRST_V1_0_5_47',
@@ -64,12 +64,12 @@ jobs:
           if(!source.includes("new URLSearchParams(window.location.search).get('kaptureWikiExperience') !== '1'")) throw new Error('Wikipedia-style article experience is not enabled by default');
           if(!source.includes('this.state.wikiExperienceV2 ?')) throw new Error('Preview rendering guard missing');
           if(!css.includes('.articleLayoutV2') || !css.includes('@media (max-width: 760px)')) throw new Error('Responsive experience preview styles missing');
-          for(const marker of ['KAPTURE_WIKI_FULL_WIDTH_LAYOUT_V1_0_5_55','.kaptureWiki .homeContent','.kaptureWiki .articlePage','.kaptureWiki .articleLayoutV2']) if(!css.includes(marker)) throw new Error('Full-width layout CSS marker missing: '+marker);
+          for(const marker of ['KAPTURE_WIKI_VIEWPORT_WIDE_LAYOUT_V1_0_5_56','left: 50%','width: 100vw','margin: -8px 0 0 -50vw','.kaptureWiki .homeContent','.kaptureWiki .articlePage','.kaptureWiki .articleLayoutV2']) if(!css.includes(marker)) throw new Error('Full-width layout CSS marker missing: '+marker);
           if(!source.includes('const officeBase =')) throw new Error('Existing Office viewer base URL missing');
           if(!source.includes('/_layouts/15/Doc.aspx?sourcedoc={${uniqueId}}&action=embedview')) throw new Error('Existing Office viewer URL missing');
           if(!source.includes('`${officeBase}&wdAr=1.7777777777777777`')) throw new Error('Existing PowerPoint aspect-ratio URL missing');
           if(source.includes("new Blob([pdfBlob], { type: 'application/pdf' })")) throw new Error('Legacy embedded PDF viewer route is still present');
-          console.log('Source verification passed: exact PPTX-NATIVE-OFFICE-FIX source, no unused toggle handler, v1.0.5.55, default Wikipedia-style article experience, semantic PDF/Excel/PPTX pipelines, legacy DOC/PPT fallbacks and preserved IDs.');
+          console.log('Source verification passed: exact PPTX-NATIVE-OFFICE-FIX source, no unused toggle handler, v1.0.5.56, default Wikipedia-style article experience, semantic PDF/Excel/PPTX pipelines, legacy DOC/PPT fallbacks and preserved IDs.');
           NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
@@ -103,7 +103,7 @@ jobs:
       - name: Upload verified SharePoint package
         uses: actions/upload-artifact@v4
         with:
-          name: kapture-employee-wiki-sppkg-v1.0.5.55-full-width
+          name: kapture-employee-wiki-sppkg-v1.0.5.56-viewport-wide
           path: ${{ env.PROJECT_DIR }}/sharepoint/solution/kapture-wiki.sppkg
           if-no-files-found: error
           retention-days: 14
