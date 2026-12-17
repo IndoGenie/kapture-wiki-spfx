@@ -37,9 +37,10 @@ jobs:
           const sol=JSON.parse(fs.readFileSync(path.join(dir,'config/package-solution.json'),'utf8'));
           const manifest=JSON.parse(fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/KaptureWikiWebPart.manifest.json'),'utf8'));
           const expected='1.0.5.51';
-          for (const [n,v] of [['package.json',pkg.version],['solution',sol.solution.version],['manifest',manifest.version]]) {
+          for (const [n,v] of [['package.json',pkg.version],['manifest',manifest.version]]) {
             if(v!==expected) throw new Error(`${n} version mismatch: ${v}`);
           }
+          if(sol.solution.version!==expected+'.0') throw new Error(`solution version mismatch: ${sol.solution.version}`);
           if(sol.solution.id.toLowerCase()!=='a6d2c94e-54a0-4c9d-9a51-3a9b82d6c741') throw new Error('Unexpected SharePoint solution ID');
           if(manifest.id.toLowerCase()!=='d741d351-4f73-4bd8-8aef-2a10a6e9c4b1') throw new Error('Unexpected Wiki web part ID');
           const source=fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/components/KaptureWiki.tsx'),'utf8');
@@ -50,7 +51,9 @@ jobs:
             'KAPTURE_PDF_ORIGINAL_VIEWER_V1_0_5_47',
             'KAPTURE_NATIVE_IMAGE_VIEWER_V1_0_5_48'
           ]) if(!source.includes(marker)) throw new Error('Existing renderer continuity marker missing: '+marker);
-          if(!source.includes("const isOriginalDocumentViewer = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'].indexOf(fileExtension) >= 0;")) throw new Error('Existing file-viewer routing changed');
+          if(!source.includes("const isOriginalDocumentViewer = ['pdf', 'doc', 'xls', 'xlsx', 'ppt', 'pptx'].indexOf(fileExtension) >= 0;")) throw new Error('DOCX native article routing or existing file-viewer routing changed');
+          if(!source.includes("if (['doc', 'xls', 'xlsx', 'ppt', 'pptx'].indexOf(ext) >= 0)")) throw new Error('Legacy Office formats must retain Office viewer routing');
+          if(!source.includes("if (ext === 'docx')")) throw new Error('DOCX extraction path missing');
           if(!source.includes("new URLSearchParams(window.location.search).get('kaptureWikiExperience') === '2'")) throw new Error('Preview is not explicitly opt-in');
           if(!source.includes('this.state.wikiExperienceV2 ?')) throw new Error('Preview rendering guard missing');
           if(!css.includes('.articleLayoutV2') || !css.includes('@media (max-width: 760px)')) throw new Error('Responsive experience preview styles missing');
