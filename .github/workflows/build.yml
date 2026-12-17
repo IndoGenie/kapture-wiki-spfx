@@ -54,7 +54,9 @@ jobs:
           if(!source.includes("new URLSearchParams(window.location.search).get('kaptureWikiExperience') === '2'")) throw new Error('Preview is not explicitly opt-in');
           if(!source.includes('this.state.wikiExperienceV2 ?')) throw new Error('Preview rendering guard missing');
           if(!css.includes('.articleLayoutV2') || !css.includes('@media (max-width: 760px)')) throw new Error('Responsive experience preview styles missing');
-          if(!source.includes('/_layouts/15/Doc.aspx?sourcedoc={${uniqueId}}&action=embedview&wdAr=1.7777777777777777')) throw new Error('Existing Office viewer URL missing');
+          if(!source.includes('const officeBase =')) throw new Error('Existing Office viewer base URL missing');
+          if(!source.includes('/_layouts/15/Doc.aspx?sourcedoc={${uniqueId}}&action=embedview')) throw new Error('Existing Office viewer URL missing');
+          if(!source.includes('`${officeBase}&wdAr=1.7777777777777777`')) throw new Error('Existing PowerPoint aspect-ratio URL missing');
           if(!source.includes("new Blob([pdfBlob], { type: 'application/pdf' })")) throw new Error('Existing PDF viewer missing');
           console.log('Source verification passed: v1.0.5.50, existing IDs, existing viewer routes and opt-in experience preview.');
           NODE
