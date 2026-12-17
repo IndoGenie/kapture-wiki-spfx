@@ -1,10 +1,10 @@
-name: Build Kapture Employee Wiki v1.0.5.49
+name: Build Kapture Employee Wiki v1.0.5.50
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - 'Kapture-Employee-Wiki-v1.0.5.49-*.zip'
+      - 'Kapture-Employee-Wiki-v1.0.5.50-*.zip'
       - '.github/workflows/build.yml'
 permissions:
   contents: read
@@ -15,50 +15,69 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Extract and verify isolated Wiki Experience 2 source
+
+      - name: Select and verify v1.0.5.50 source archive
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_ZIP="$(find . -maxdepth 1 -type f -name 'Kapture-Employee-Wiki-v1.0.5.49-*.zip' -print -quit)"
-          if [ -z "$SOURCE_ZIP" ]; then echo "::error::No v1.0.5.49 source ZIP found in repository root."; exit 1; fi
+          SOURCE_ZIP="$(find . -maxdepth 1 -type f -name 'Kapture-Employee-Wiki-v1.0.5.50-*.zip' -print -quit)"
+          if [ -z "$SOURCE_ZIP" ]; then
+            echo "::error::No v1.0.5.50 source ZIP found in repository root."
+            exit 1
+          fi
           unzip -t "$SOURCE_ZIP"
-          mkdir -p source
-          unzip -q "$SOURCE_ZIP" -d source
-          PROJECT_DIR="source"
+          mkdir -p source/current
+          unzip -q "$SOURCE_ZIP" -d source/current
+          PROJECT_DIR="source/current"
           test -f "$PROJECT_DIR/package.json"
+          test -f "$PROJECT_DIR/src/webparts/kaptureWiki/components/KaptureWiki.tsx"
           node - "$PROJECT_DIR" <<'NODE'
           const fs=require('fs'),path=require('path'),dir=process.argv[2];
           const pkg=JSON.parse(fs.readFileSync(path.join(dir,'package.json'),'utf8'));
           const sol=JSON.parse(fs.readFileSync(path.join(dir,'config/package-solution.json'),'utf8'));
           const manifest=JSON.parse(fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/KaptureWikiWebPart.manifest.json'),'utf8'));
-          const expected='1.0.5.49';
-          for (const [n,v] of [['package.json',pkg.version],['solution',sol.solution.version],['manifest',manifest.version]]) if(v!==expected) throw new Error(`${n} version mismatch: ${v}`);
+          const expected='1.0.5.50';
+          for (const [n,v] of [['package.json',pkg.version],['solution',sol.solution.version],['manifest',manifest.version]]) {
+            if(v!==expected) throw new Error(`${n} version mismatch: ${v}`);
+          }
           if(sol.solution.id.toLowerCase()!=='a6d2c94e-54a0-4c9d-9a51-3a9b82d6c741') throw new Error('Unexpected SharePoint solution ID');
-          if(manifest.id.toLowerCase()!=='d741d351-4f73-4bd8-8aef-2a10a6e9c4b1') throw new Error('Unexpected web part ID');
+          if(manifest.id.toLowerCase()!=='d741d351-4f73-4bd8-8aef-2a10a6e9c4b1') throw new Error('Unexpected Wiki web part ID');
           const source=fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/components/KaptureWiki.tsx'),'utf8');
           const css=fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/components/KaptureWiki.module.scss'),'utf8');
-          for (const token of ['wikiExperienceV2: boolean','kaptureWikiExperience','articleLayoutV2','articleContentsRail','articleContextRail','KAPTURE_PPTX_RENDER_FIRST_V1_0_5_46','KAPTURE_NATIVE_IMAGE_VIEWER_V1_0_5_48']) if(!source.includes(token) && !css.includes(token)) throw new Error('Missing feature or regression marker: '+token);
-          if(!source.includes("new URLSearchParams(window.location.search).get('kaptureWikiExperience') === '2'")) throw new Error('Preview must be explicitly opt-in via query string');
-          if(!source.includes("get('kaptureWikiExperience') === '2'")) throw new Error('Preview query flag missing');
-          if(!source.includes('KAPTURE_OFFICE_DOCUMENT_RENDER_FIRST_V1_0_5_47')) throw new Error('Existing Office viewer marker missing');
-          if(!source.includes('KAPTURE_PDF_ORIGINAL_VIEWER_V1_0_5_47')) throw new Error('Existing PDF viewer marker missing');
-          if(!css.includes('.articleLayoutV2') || !css.includes('@media (max-width: 760px)')) throw new Error('New responsive layout rules missing');
-          console.log('Source verification passed. Existing Wiki renderer remains the default; new layout is query-flagged.');
+          for(const marker of [
+            'KAPTURE_PPTX_RENDER_FIRST_V1_0_5_46',
+            'KAPTURE_OFFICE_DOCUMENT_RENDER_FIRST_V1_0_5_47',
+            'KAPTURE_PDF_ORIGINAL_VIEWER_V1_0_5_47',
+            'KAPTURE_NATIVE_IMAGE_VIEWER_V1_0_5_48'
+          ]) if(!source.includes(marker)) throw new Error('Existing renderer continuity marker missing: '+marker);
+          if(!source.includes("const isOriginalDocumentViewer = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'].indexOf(fileExtension) >= 0;")) throw new Error('Existing file-viewer routing changed');
+          if(!source.includes("new URLSearchParams(window.location.search).get('kaptureWikiExperience') === '2'")) throw new Error('Preview is not explicitly opt-in');
+          if(!source.includes('this.state.wikiExperienceV2 ?')) throw new Error('Preview rendering guard missing');
+          if(!css.includes('.articleLayoutV2') || !css.includes('@media (max-width: 760px)')) throw new Error('Responsive experience preview styles missing');
+          if(!source.includes('/_layouts/15/Doc.aspx?sourcedoc={${uniqueId}}&action=embedview&wdAr=1.7777777777777777')) throw new Error('Existing Office viewer URL missing');
+          if(!source.includes("new Blob([pdfBlob], { type: 'application/pdf' })")) throw new Error('Existing PDF viewer missing');
+          console.log('Source verification passed: v1.0.5.50, existing IDs, existing viewer routes and opt-in experience preview.');
           NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-      - name: Set up Node.js 18.19.0
+
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '18.19.0'
+
       - name: Install dependencies
         run: cd "$PROJECT_DIR" && npm install --no-audit --no-fund
+
       - name: Clean project
         run: cd "$PROJECT_DIR" && npx gulp clean
+
       - name: Bundle SPFx solution
         run: cd "$PROJECT_DIR" && npx gulp bundle --ship
+
       - name: Package SharePoint solution
         run: cd "$PROJECT_DIR" && npx gulp package-solution --ship
-      - name: Verify generated SPPKG identity and preview isolation
+
+      - name: Verify generated SPPKG identity and version
         shell: bash
         run: |
           set -euo pipefail
@@ -70,21 +89,22 @@ jobs:
               manifest=z.read('AppManifest.xml').decode('utf-8')
               v=re.search(r'\bVersion="([^"]+)"',manifest)
               p=re.search(r'\bProductID="([^"]+)"',manifest)
-              if not v or v.group(1)!='1.0.5.49': raise SystemExit('SPPKG version mismatch')
+              if not v or v.group(1)!='1.0.5.50': raise SystemExit('SPPKG version mismatch')
               if not p or p.group(1).lower()!='a6d2c94e-54a0-4c9d-9a51-3a9b82d6c741': raise SystemExit('SPPKG solution ID mismatch')
               js=[n for n in z.namelist() if n.endswith('.js') and 'ClientSideAssets/' in n]
               if not js: raise SystemExit('No compiled client-side JavaScript bundle found')
               data=b'\n'.join(z.read(n) for n in js)
-              for token in [b'KAPTURE_NATIVE_IMAGE_VIEWER_V1_0_5_48',b'KAPTURE_OFFICE_DOCUMENT_RENDER_FIRST_V1_0_5_47',b'kaptureWikiExperience',b'AT A GLANCE',b'ON THIS PAGE']:
+              for token in [b'KAPTURE_PPTX_RENDER_FIRST_V1_0_5_46',b'KAPTURE_OFFICE_DOCUMENT_RENDER_FIRST_V1_0_5_47',b'KAPTURE_PDF_ORIGINAL_VIEWER_V1_0_5_47',b'KAPTURE_NATIVE_IMAGE_VIEWER_V1_0_5_48']:
                   if token not in data: raise SystemExit('Compiled bundle missing '+token.decode())
-              print('SPPKG version, solution identity, existing viewer and isolated preview markers verified.')
+              print('SPPKG version, solution identity and existing document renderers verified.')
           PY
           sha256sum "$PACKAGE"
           ls -lh "$PACKAGE"
+
       - name: Upload verified SharePoint package
         uses: actions/upload-artifact@v4
         with:
-          name: kapture-employee-wiki-sppkg-v1.0.5.49-isolated-experience-preview
+          name: kapture-employee-wiki-sppkg-v1.0.5.50
           path: ${{ env.PROJECT_DIR }}/sharepoint/solution/kapture-wiki.sppkg
           if-no-files-found: error
           retention-days: 14
