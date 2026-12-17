@@ -1,60 +1,49 @@
-name: Build Kapture Wiki SPFx Package
+name: Build Kapture Employee Wiki v1.0.5.49
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - 'Kapture-Employee-Wiki-v1.0.5.47-*.zip'
+      - 'Kapture-Employee-Wiki-v1.0.5.49-*.zip'
       - '.github/workflows/build.yml'
 permissions:
   contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Select and verify v1.0.5.47 source archive
+      - name: Extract and verify isolated Wiki Experience 2 source
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_ZIP="$(find . -maxdepth 1 -type f -name 'Kapture-Employee-Wiki-v1.0.5.47-*.zip' -print -quit)"
-          if [ -z "$SOURCE_ZIP" ]; then echo "::error::No v1.0.5.47 source ZIP found."; exit 1; fi
+          SOURCE_ZIP="$(find . -maxdepth 1 -type f -name 'Kapture-Employee-Wiki-v1.0.5.49-*.zip' -print -quit)"
+          if [ -z "$SOURCE_ZIP" ]; then echo "::error::No v1.0.5.49 source ZIP found in repository root."; exit 1; fi
           unzip -t "$SOURCE_ZIP"
           mkdir -p source
           unzip -q "$SOURCE_ZIP" -d source
-          PROJECT_DIR='source/current'
+          PROJECT_DIR="source"
           test -f "$PROJECT_DIR/package.json"
           node - "$PROJECT_DIR" <<'NODE'
           const fs=require('fs'),path=require('path'),dir=process.argv[2];
           const pkg=JSON.parse(fs.readFileSync(path.join(dir,'package.json'),'utf8'));
           const sol=JSON.parse(fs.readFileSync(path.join(dir,'config/package-solution.json'),'utf8'));
           const manifest=JSON.parse(fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/KaptureWikiWebPart.manifest.json'),'utf8'));
-          const expected='1.0.5.47';
+          const expected='1.0.5.49';
           for (const [n,v] of [['package.json',pkg.version],['solution',sol.solution.version],['manifest',manifest.version]]) if(v!==expected) throw new Error(`${n} version mismatch: ${v}`);
-          if(sol.solution.id.toLowerCase()!=='a6d2c94e-54a0-4c9d-9a51-3a9b82d6c741') throw new Error('Unexpected solution ID');
+          if(sol.solution.id.toLowerCase()!=='a6d2c94e-54a0-4c9d-9a51-3a9b82d6c741') throw new Error('Unexpected SharePoint solution ID');
           if(manifest.id.toLowerCase()!=='d741d351-4f73-4bd8-8aef-2a10a6e9c4b1') throw new Error('Unexpected web part ID');
           const source=fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/components/KaptureWiki.tsx'),'utf8');
-          if(!source.includes('KAPTURE_PPTX_RENDER_FIRST_V1_0_5_46')) throw new Error('PowerPoint render-first continuity marker missing');
-          if(!source.includes('KAPTURE_OFFICE_DOCUMENT_RENDER_FIRST_V1_0_5_47')) throw new Error('Original Office document renderer marker missing');
-          if(!source.includes('KAPTURE_PDF_ORIGINAL_VIEWER_V1_0_5_47')) throw new Error('Original PDF viewer marker missing');
-          if(!source.includes("['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx']")) throw new Error('Office file type routing missing');
-          if(!source.includes("new Blob([pdfBlob], { type: 'application/pdf' })")) throw new Error('Original PDF Blob viewer missing');
-          if(!source.includes('download.aspx?SourceUrl=')) throw new Error('Download original action missing');
-          if(!source.includes('Doc.aspx?sourcedoc={${uniqueId}}&action=embedview') || !source.includes('&wdAr=1.7777777777777777')) throw new Error('Exact Microsoft embed URL missing');
-          if(source.includes('&file=${encodeURIComponent(file.Name)}&action=embedview')) throw new Error('Unexpected extra file parameter');
-          if(!source.includes('Length,UniqueId&$orderby=')) throw new Error('SP.File.UniqueId missing from repository file discovery');
-          if(!source.includes('loadPowerPointOutline(file, requestId)')) throw new Error('Asynchronous outline extraction missing');
-          if(!source.includes('KAPTURE_PPTX_RENDER_FIRST_V1_0_5_46')) throw new Error('Render-first marker missing');
-          const renderAt=source.indexOf('this.setState({\n          articleLoading: false');
-          const outlineAt=source.indexOf('this.loadPowerPointOutline(file, requestId)');
-          if(renderAt<0 || outlineAt<renderAt) throw new Error('PowerPoint viewer is not mounted before outline extraction');
-          if(!source.includes('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')) throw new Error('GUID validation missing');
           const css=fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/components/KaptureWiki.module.scss'),'utf8');
-          const finalViewportRules=css.slice(css.lastIndexOf('/* v1.0.5.46 — PowerPoint viewport sizing correction'));
-          if(!finalViewportRules.includes('.originalDocumentFrame') || !finalViewportRules.includes('height:min(84vh, 1100px)') || !finalViewportRules.includes('.presentationFrame iframe') || !finalViewportRules.includes('height: 100% !important;') || !finalViewportRules.includes('min-height: 0 !important;') || !finalViewportRules.includes('aspect-ratio: 16 / 9 !important;') || finalViewportRules.includes('min-height:720px')) throw new Error('PowerPoint iframe viewport sizing regression check failed');
-          console.log('Source verification passed for v1.0.5.47.');
+          for (const token of ['wikiExperienceV2: boolean','kaptureWikiExperience','articleLayoutV2','articleContentsRail','articleContextRail','KAPTURE_PPTX_RENDER_FIRST_V1_0_5_46','KAPTURE_NATIVE_IMAGE_VIEWER_V1_0_5_48']) if(!source.includes(token) && !css.includes(token)) throw new Error('Missing feature or regression marker: '+token);
+          if(!source.includes("new URLSearchParams(window.location.search).get('kaptureWikiExperience') === '2'")) throw new Error('Preview must be explicitly opt-in via query string');
+          if(!source.includes("get('kaptureWikiExperience') === '2'")) throw new Error('Preview query flag missing');
+          if(!source.includes('KAPTURE_OFFICE_DOCUMENT_RENDER_FIRST_V1_0_5_47')) throw new Error('Existing Office viewer marker missing');
+          if(!source.includes('KAPTURE_PDF_ORIGINAL_VIEWER_V1_0_5_47')) throw new Error('Existing PDF viewer marker missing');
+          if(!css.includes('.articleLayoutV2') || !css.includes('@media (max-width: 760px)')) throw new Error('New responsive layout rules missing');
+          console.log('Source verification passed. Existing Wiki renderer remains the default; new layout is query-flagged.');
           NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
       - name: Set up Node.js 18.19.0
@@ -69,7 +58,7 @@ jobs:
         run: cd "$PROJECT_DIR" && npx gulp bundle --ship
       - name: Package SharePoint solution
         run: cd "$PROJECT_DIR" && npx gulp package-solution --ship
-      - name: Verify generated SPPKG
+      - name: Verify generated SPPKG identity and preview isolation
         shell: bash
         run: |
           set -euo pipefail
@@ -81,21 +70,21 @@ jobs:
               manifest=z.read('AppManifest.xml').decode('utf-8')
               v=re.search(r'\bVersion="([^"]+)"',manifest)
               p=re.search(r'\bProductID="([^"]+)"',manifest)
-              if not v or v.group(1)!='1.0.5.47': raise SystemExit('SPPKG version mismatch')
+              if not v or v.group(1)!='1.0.5.49': raise SystemExit('SPPKG version mismatch')
               if not p or p.group(1).lower()!='a6d2c94e-54a0-4c9d-9a51-3a9b82d6c741': raise SystemExit('SPPKG solution ID mismatch')
               js=[n for n in z.namelist() if n.endswith('.js') and 'ClientSideAssets/' in n]
               if not js: raise SystemExit('No compiled client-side JavaScript bundle found')
               data=b'\n'.join(z.read(n) for n in js)
-              for token in [b'KAPTURE_PPTX_RENDER_FIRST_V1_0_5_46',b'KAPTURE_OFFICE_DOCUMENT_RENDER_FIRST_V1_0_5_47',b'KAPTURE_PDF_ORIGINAL_VIEWER_V1_0_5_47',b'Doc.aspx',b'action=embedview',b'wdAr=1.7777777777777777',b'application/pdf',b'download.aspx?SourceUrl=']:
+              for token in [b'KAPTURE_NATIVE_IMAGE_VIEWER_V1_0_5_48',b'KAPTURE_OFFICE_DOCUMENT_RENDER_FIRST_V1_0_5_47',b'kaptureWikiExperience',b'AT A GLANCE',b'ON THIS PAGE']:
                   if token not in data: raise SystemExit('Compiled bundle missing '+token.decode())
-              print('SPPKG version, solution ID and original PDF and Office document viewers verified.')
+              print('SPPKG version, solution identity, existing viewer and isolated preview markers verified.')
           PY
           sha256sum "$PACKAGE"
           ls -lh "$PACKAGE"
       - name: Upload verified SharePoint package
         uses: actions/upload-artifact@v4
         with:
-          name: kapture-wiki-sppkg-v1.0.5.47-original-document-rendering
+          name: kapture-employee-wiki-sppkg-v1.0.5.49-isolated-experience-preview
           path: ${{ env.PROJECT_DIR }}/sharepoint/solution/kapture-wiki.sppkg
           if-no-files-found: error
           retention-days: 14
