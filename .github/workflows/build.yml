@@ -1,10 +1,10 @@
-name: Build Kapture Employee Wiki v1.0.5.51
+name: Build Kapture Employee Wiki v1.0.5.52
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - 'Kapture-Employee-Wiki-v1.0.5.51-*.zip'
+      - 'Kapture-Employee-Wiki-v1.0.5.52-*.zip'
       - '.github/workflows/build.yml'
 permissions:
   contents: read
@@ -16,13 +16,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Select and verify v1.0.5.51 source archive
+      - name: Select and verify v1.0.5.52 source archive
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_ZIP="$(find . -maxdepth 1 -type f -name 'Kapture-Employee-Wiki-v1.0.5.51-*.zip' -print -quit)"
+          SOURCE_ZIP="$(find . -maxdepth 1 -type f -name 'Kapture-Employee-Wiki-v1.0.5.52-*.zip' -print -quit)"
           if [ -z "$SOURCE_ZIP" ]; then
-            echo "::error::No v1.0.5.51 source ZIP found in repository root."
+            echo "::error::No v1.0.5.52 source ZIP found in repository root."
             exit 1
           fi
           unzip -t "$SOURCE_ZIP"
@@ -36,7 +36,7 @@ jobs:
           const pkg=JSON.parse(fs.readFileSync(path.join(dir,'package.json'),'utf8'));
           const sol=JSON.parse(fs.readFileSync(path.join(dir,'config/package-solution.json'),'utf8'));
           const manifest=JSON.parse(fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/KaptureWikiWebPart.manifest.json'),'utf8'));
-          const expected='1.0.5.51';
+          const expected='1.0.5.52';
           const versionParts=String(sol.solution.version).split('.'); if(versionParts.length!==4 || versionParts.some(part=>!part || [...part].some(ch=>ch<'0'||ch>'9'))) throw new Error('SPFx solution version must contain exactly four numeric components');
           for (const [n,v] of [['package.json',pkg.version],['manifest',manifest.version]]) {
             if(v!==expected) throw new Error(`${n} version mismatch: ${v}`);
@@ -49,10 +49,12 @@ jobs:
           for(const marker of [
             'KAPTURE_PPTX_RENDER_FIRST_V1_0_5_46',
             'KAPTURE_OFFICE_DOCUMENT_RENDER_FIRST_V1_0_5_47',
-            'KAPTURE_PDF_ORIGINAL_VIEWER_V1_0_5_47',
             'KAPTURE_NATIVE_IMAGE_VIEWER_V1_0_5_48'
           ]) if(!source.includes(marker)) throw new Error('Existing renderer continuity marker missing: '+marker);
-          if(!source.includes("const isOriginalDocumentViewer = ['pdf', 'doc', 'xls', 'xlsx', 'ppt', 'pptx'].indexOf(fileExtension) >= 0;")) throw new Error('DOCX native article routing or existing file-viewer routing changed');
+          if(!source.includes("const isOriginalDocumentViewer = ['doc', 'xls', 'xlsx', 'ppt', 'pptx'].indexOf(fileExtension) >= 0;")) throw new Error('PDF must be article-rendered while legacy Office viewers remain intact');
+          if(!source.includes("if (ext === 'pdf')")) throw new Error('PDF semantic extraction pipeline missing');
+          if(!source.includes("pdfjs.getDocument({ data: new Uint8Array(buffer)")) throw new Error('PDF.js semantic extraction implementation missing');
+          if(!source.includes('data-pdf-renderer="KAPTURE_MULTIFORMAT_READER_V1_0_5_38"')) throw new Error('PDF article reconstruction marker missing');
           if(!source.includes("if (['doc', 'xls', 'xlsx', 'ppt', 'pptx'].indexOf(ext) >= 0)")) throw new Error('Legacy Office formats must retain Office viewer routing');
           if(!source.includes("if (ext === 'docx')")) throw new Error('DOCX extraction path missing');
           if(!source.includes("new URLSearchParams(window.location.search).get('kaptureWikiExperience') === '2'")) throw new Error('Preview is not explicitly opt-in');
@@ -61,8 +63,8 @@ jobs:
           if(!source.includes('const officeBase =')) throw new Error('Existing Office viewer base URL missing');
           if(!source.includes('/_layouts/15/Doc.aspx?sourcedoc={${uniqueId}}&action=embedview')) throw new Error('Existing Office viewer URL missing');
           if(!source.includes('`${officeBase}&wdAr=1.7777777777777777`')) throw new Error('Existing PowerPoint aspect-ratio URL missing');
-          if(!source.includes("new Blob([pdfBlob], { type: 'application/pdf' })")) throw new Error('Existing PDF viewer missing');
-          console.log('Source verification passed: v1.0.5.51, existing IDs, existing viewer routes and opt-in experience preview.');
+          if(source.includes("new Blob([pdfBlob], { type: 'application/pdf' })")) throw new Error('Legacy embedded PDF viewer route is still present');
+          console.log('Source verification passed: v1.0.5.52, semantic PDF article pipeline, preserved legacy Office viewers and IDs.');
           NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
@@ -92,26 +94,3 @@ jobs:
           python - "$PACKAGE" <<'PY'
           import sys,zipfile,re
           with zipfile.ZipFile(sys.argv[1]) as z:
-              manifest=z.read('AppManifest.xml').decode('utf-8')
-              v=re.search(r'\bVersion="([^"]+)"',manifest)
-              p=re.search(r'\bProductID="([^"]+)"',manifest)
-              if not v or v.group(1)!='1.0.5.51': raise SystemExit('SPPKG version mismatch')
-              if not p or p.group(1).lower()!='a6d2c94e-54a0-4c9d-9a51-3a9b82d6c741': raise SystemExit('SPPKG solution ID mismatch')
-              js=[n for n in z.namelist() if n.endswith('.js') and 'ClientSideAssets/' in n]
-              if not js: raise SystemExit('No compiled client-side JavaScript bundle found')
-              data=b'\n'.join(z.read(n) for n in js)
-              # Renderer continuity markers are source comments. Production bundlers
-              # strip comments, so verify their presence in the TSX source archive
-              # earlier in this workflow, not in minified compiled JavaScript.
-              print('SPPKG version, solution identity and compiled client bundle verified; renderer continuity was verified against source TSX.')
-          PY
-          sha256sum "$PACKAGE"
-          ls -lh "$PACKAGE"
-
-      - name: Upload verified SharePoint package
-        uses: actions/upload-artifact@v4
-        with:
-          name: kapture-employee-wiki-sppkg-v1.0.5.51
-          path: ${{ env.PROJECT_DIR }}/sharepoint/solution/kapture-wiki.sppkg
-          if-no-files-found: error
-          retention-days: 14
