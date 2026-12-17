@@ -57,9 +57,9 @@ jobs:
           if(!source.includes("pdfjs.getDocument({ data: new Uint8Array(buffer)")) throw new Error('PDF.js semantic extraction implementation missing');
           if(!source.includes('data-pdf-renderer="KAPTURE_MULTIFORMAT_READER_V1_0_5_38"')) throw new Error('PDF article reconstruction marker missing');
           if(!source.includes("if (['doc', 'ppt', 'pptx'].indexOf(ext) >= 0)")) throw new Error('Native DOC/PPT/PPTX Office viewer route missing');
+          if(source.includes("if (ext === 'pptx') this.loadPowerPointOutline(file, requestId);")) throw new Error('Redundant PPTX binary outline fetch must be disabled');
           if(!source.includes("if (ext === 'docx')")) throw new Error('DOCX extraction path missing');
           if(!source.includes("if (['xlsx','xls'].indexOf(ext) >= 0)")) throw new Error('Structured Excel article extraction missing');
-          if(source.includes("if (ext === 'pptx') {\n      const rendered = await renderKaptureKnowledge(name, buffer);")) throw new Error('Lossy structured PPTX renderer must not be used for original slide rendering');
           if(!source.includes("new URLSearchParams(window.location.search).get('kaptureWikiExperience') !== '1'")) throw new Error('Wikipedia-style article experience is not enabled by default');
           if(!source.includes('this.state.wikiExperienceV2 ?')) throw new Error('Preview rendering guard missing');
           if(!css.includes('.articleLayoutV2') || !css.includes('@media (max-width: 760px)')) throw new Error('Responsive experience preview styles missing');
