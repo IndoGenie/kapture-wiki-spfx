@@ -13,18 +13,18 @@ permissions:
 
 jobs:
   build:
-    name: Build and package SPFx solution
+    name: Build, package and publish SPFx artifact
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Checkout repository
+      - name: 1. Checkout repository
         uses: actions/checkout@v4
 
-      - name: Select and extract source archive
+      - name: 2. Extract v1.0.5.59 SPFx source
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_ZIP="Kapture-Employee-Wiki-v1.0.5.59-RESPONSIVE-ARTICLE-CANVAS-FIX-VERIFIER-PATCH.zip"
+          SOURCE_ZIP='Kapture-Employee-Wiki-v1.0.5.59-RESPONSIVE-ARTICLE-CANVAS-FIX-VERIFIER-PATCH.zip'
           test -s "$SOURCE_ZIP" || { echo "::error::Missing source archive: $SOURCE_ZIP"; exit 1; }
           unzip -t "$SOURCE_ZIP"
           mkdir -p source/current
