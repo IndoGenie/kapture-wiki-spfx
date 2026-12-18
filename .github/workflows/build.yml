@@ -1,4 +1,5 @@
 name: Build Kapture Employee Wiki v1.0.5.59
+
 on:
   workflow_dispatch:
   push:
@@ -6,31 +7,30 @@ on:
     paths:
       - 'Kapture-Employee-Wiki-v1.0.5.59-RESPONSIVE-ARTICLE-CANVAS-FIX-VERIFIER-PATCH.zip'
       - '.github/workflows/build.yml'
+
 permissions:
   contents: read
+
 jobs:
   build:
+    name: Build and package SPFx solution
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Select and verify v1.0.5.59 viewport-wide source archive
+      - name: Select and extract source archive
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_ZIP="$(find . -maxdepth 1 -type f -name 'Kapture-Employee-Wiki-v1.0.5.59-RESPONSIVE-ARTICLE-CANVAS-FIX-VERIFIER-PATCH.zip' -print -quit)"
-          if [ ! -f "$SOURCE_ZIP" ]; then
-            echo "::error::Required RESPONSIVE-ARTICLE-CANVAS-FIX source ZIP is missing: $SOURCE_ZIP"
-            exit 1
-          fi
+          SOURCE_ZIP="Kapture-Employee-Wiki-v1.0.5.59-RESPONSIVE-ARTICLE-CANVAS-FIX-VERIFIER-PATCH.zip"
+          test -s "$SOURCE_ZIP" || { echo "::error::Missing source archive: $SOURCE_ZIP"; exit 1; }
           unzip -t "$SOURCE_ZIP"
           mkdir -p source/current
           unzip -q "$SOURCE_ZIP" -d source/current
-          PROJECT_DIR="source/current"
-          test -f "$PROJECT_DIR/package.json"
-          test -f "$PROJECT_DIR/src/webparts/kaptureWiki/components/KaptureWiki.tsx"
-          node - "$PROJECT_DIR" <<'NODE'
-          const fs=require('fs'),path=require('path'),dir=process.argv[2];
-          const pkg=JSON.parse(fs.readFileSync(path.join(dir,'package.json'),'utf8'));
+          test -s source/current/package.json
+          test -s source/current/config/package-solution.json
+          test -s source/current/src/webparts/kaptureWiki/KaptureWikiWebPart.manifest.json
+          test -s source/current/scripts/verify-sppkg.py
+          echo "PROJECT_DIR=$GITHUB_WORKSPACE/source/current" >> "$GITHUB_ENV"
