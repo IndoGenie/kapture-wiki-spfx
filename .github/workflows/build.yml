@@ -34,3 +34,95 @@ jobs:
           test -s "$PROJECT_DIR/config/package-solution.json"
           test -s "$PROJECT_DIR/src/webparts/kaptureWiki/KaptureWikiWebPart.manifest.json"
           test -s "$PROJECT_DIR/scripts/verify-sppkg.py"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Source archive extracted and required SPFx files found."
+
+      - name: 3 - Validate source version and SharePoint identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          node - "$PROJECT_DIR" <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+          const dir = process.argv[2];
+          const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+          const sol = JSON.parse(fs.readFileSync(path.join(dir, 'config/package-solution.json'), 'utf8'));
+          const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'src/webparts/kaptureWiki/KaptureWikiWebPart.manifest.json'), 'utf8'));
+          const expectedVersion = '1.0.5.59';
+          const expectedProductId = 'a6d2c94e-54a0-4c9d-9a51-3a9b82d6c741';
+          const expectedWebPartId = 'd741d351-4f73-4bd8-8aef-2a10a6e9c4b1';
+          if (pkg.version !== expectedVersion || sol.solution.version !== expectedVersion || manifest.version !== expectedVersion) throw new Error('Source version mismatch');
+          if ((sol.solution.id || '').toLowerCase() !== expectedProductId) throw new Error('SharePoint solution ID changed');
+          if ((manifest.id || '').toLowerCase() !== expectedWebPartId) throw new Error('Wiki web-part ID changed');
+          const tsx = fs.readFileSync(path.join(dir, 'src/webparts/kaptureWiki/components/KaptureWiki.tsx'), 'utf8');
+          const scss = fs.readFileSync(path.join(dir, 'src/webparts/kaptureWiki/components/KaptureWiki.module.scss'), 'utf8');
+          const verifier = fs.readFileSync(path.join(dir, 'scripts/verify-sppkg.py'), 'utf8');
+          if (!tsx.includes('articleExpandToggle') || !tsx.includes('articleExpanded')) throw new Error('Article expand/collapse control missing');
+          if (!scss.includes('KAPTURE_WIKI_CANVAS_WIDTH_AND_VISIBLE_READER_TOGGLE_V1_0_5_59')) throw new Error('Responsive canvas fix marker missing');
+          if (tsx.includes('Download original resource') || tsx.includes('ORIGINAL OFFICE FILE')) throw new Error('PPTX download controls are still present');
+          if (!verifier.includes('EXPECTED_VERSION = "' + expectedVersion + '"')) throw new Error('SPPKG verifier version mismatch');
+          console.log('Validated source v1.0.5.59 and preserved SharePoint IDs.');
+          NODE
+
+      - name: 4 - Set up Node.js 18 for SPFx 1.20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18.19.0'
+          cache: npm
+          cache-dependency-path: source/current/package.json
+
+      - name: 5 - Install SPFx dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          npm install --no-audit --no-fund --legacy-peer-deps
+
+      - name: 6 - Confirm Gulp build tools are installed
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          npx gulp --version
+          node --version
+          npm --version
+
+      - name: 7 - Clean SPFx project
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          npx gulp clean
+
+      - name: 8 - Bundle SPFx solution for production
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          npx gulp bundle --ship
+          test -d temp/deploy
+
+      - name: 9 - Package SharePoint solution
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          npx gulp package-solution --ship
+
+      - name: 10 - Verify generated SPPKG
+        shell: bash
+        run: |
+          set -euo pipefail
+          PACKAGE="$PROJECT_DIR/sharepoint/solution/kapture-wiki.sppkg"
+          test -s "$PACKAGE" || { echo "::error::SPFx package was not generated at $PACKAGE"; exit 1; }
+          python "$PROJECT_DIR/scripts/verify-sppkg.py" "$PACKAGE"
+          sha256sum "$PACKAGE"
+          ls -lh "$PACKAGE"
+
+      - name: 11 - Upload verified SPPKG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kapture-employee-wiki-sppkg-v1.0.5.59
+          path: source/current/sharepoint/solution/kapture-wiki.sppkg
+          if-no-files-found: error
+          retention-days: 14
