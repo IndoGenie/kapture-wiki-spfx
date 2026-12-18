@@ -1,10 +1,10 @@
-name: Build Kapture Employee Wiki v1.0.5.58
+name: Build Kapture Employee Wiki v1.0.5.59
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - 'Kapture-Employee-Wiki-v1.0.5.58-REMOVE-PPTX-DOWNLOAD-CONTROLS.zip'
+      - 'Kapture-Employee-Wiki-v1.0.5.59-RESPONSIVE-ARTICLE-CANVAS-FIX.zip'
       - '.github/workflows/build.yml'
 permissions:
   contents: read
@@ -16,13 +16,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Select and verify v1.0.5.58 viewport-wide source archive
+      - name: Select and verify v1.0.5.59 viewport-wide source archive
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_ZIP="$(find . -maxdepth 1 -type f -name 'Kapture-Employee-Wiki-v1.0.5.58-REMOVE-PPTX-DOWNLOAD-CONTROLS.zip' -print -quit)"
+          SOURCE_ZIP="$(find . -maxdepth 1 -type f -name 'Kapture-Employee-Wiki-v1.0.5.59-RESPONSIVE-ARTICLE-CANVAS-FIX.zip' -print -quit)"
           if [ ! -f "$SOURCE_ZIP" ]; then
-            echo "::error::Required REMOVE-PPTX-DOWNLOAD-CONTROLS source ZIP is missing: $SOURCE_ZIP"
+            echo "::error::Required RESPONSIVE-ARTICLE-CANVAS-FIX source ZIP is missing: $SOURCE_ZIP"
             exit 1
           fi
           unzip -t "$SOURCE_ZIP"
@@ -47,7 +47,7 @@ jobs:
           if(manifest.id.toLowerCase()!=='d741d351-4f73-4bd8-8aef-2a10a6e9c4b1') throw new Error('Unexpected Wiki web part ID');
           const source=fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/components/KaptureWiki.tsx'),'utf8');
           const css=fs.readFileSync(path.join(dir,'src/webparts/kaptureWiki/components/KaptureWiki.module.scss'),'utf8');
-          if(source.includes('toggleWikiExperience')) throw new Error('Stale source archive detected: unused toggleWikiExperience method is still present. Commit the exact REMOVE-PPTX-DOWNLOAD-CONTROLS source ZIP.');
+          if(source.includes('toggleWikiExperience')) throw new Error('Stale source archive detected: unused toggleWikiExperience method is still present. Commit the exact RESPONSIVE-ARTICLE-CANVAS-FIX source ZIP.');
           for(const marker of [
             'KAPTURE_PPTX_NATIVE_OFFICE_VIEWER_V1_0_5_54',
             'KAPTURE_OFFICE_DOCUMENT_RENDER_FIRST_V1_0_5_47',
@@ -64,6 +64,8 @@ jobs:
           if(!source.includes("new URLSearchParams(window.location.search).get('kaptureWikiExperience') !== '1'")) throw new Error('Wikipedia-style article experience is not enabled by default');
           if(!source.includes('this.state.wikiExperienceV2 ?')) throw new Error('Preview rendering guard missing');
           if(!css.includes('.articleLayoutV2') || !css.includes('@media (max-width: 760px)')) throw new Error('Responsive experience preview styles missing');
+          if(!css.includes('KAPTURE_WIKI_CANVAS_WIDTH_AND_VISIBLE_READER_TOGGLE_V1_0_5_59')) throw new Error('Responsive canvas and visible reader toggle fix missing');
+          if(!source.includes('articleExpandToggle') || !source.includes('articleExpanded')) throw new Error('Visible expand/collapse reader control missing');
           for(const marker of ['KAPTURE_WIKI_BALANCED_READING_LAYOUT_V1_0_5_57','max-width: 1580px','grid-template-columns: 220px minmax(0, 1fr) 300px','KAPTURE_WIKI_BALANCED_READING_LAYOUT_V1_0_5_57','.kaptureWiki .homeContent','.kaptureWiki .articlePage','.kaptureWiki .articleLayoutV2']) if(!css.includes(marker)) throw new Error('Full-width layout CSS marker missing: '+marker);
           if(!source.includes('const officeBase =')) throw new Error('Existing Office viewer base URL missing');
           if(!source.includes('/_layouts/15/Doc.aspx?sourcedoc={${uniqueId}}&action=embedview')) throw new Error('Existing Office viewer URL missing');
@@ -73,7 +75,7 @@ jobs:
           if(source.includes('Download original ${file.Name}')) throw new Error('Custom Download original button should be removed');
           if(source.includes('ORIGINAL OFFICE FILE · MICROSOFT 365 VIEWER')) throw new Error('Office viewer status line should be removed');
           if(source.includes("new Blob([pdfBlob], { type: 'application/pdf' })")) throw new Error('Legacy embedded PDF viewer route is still present');
-          console.log('Source verification passed: v1.0.5.58, custom download controls removed, native Office/PPTX viewer retained, semantic PDF/Excel pipelines and preserved IDs.');
+          console.log('Source verification passed: v1.0.5.59, responsive SharePoint canvas fix, visible reader-width toggle, custom download controls removed, native Office/PPTX viewer retained, semantic PDF/Excel pipelines and preserved IDs.');
           NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
@@ -107,7 +109,7 @@ jobs:
       - name: Upload verified SharePoint package
         uses: actions/upload-artifact@v4
         with:
-          name: kapture-employee-wiki-sppkg-v1.0.5.58-viewport-wide
+          name: kapture-employee-wiki-sppkg-v1.0.5.59-viewport-wide
           path: ${{ env.PROJECT_DIR }}/sharepoint/solution/kapture-wiki.sppkg
           if-no-files-found: error
           retention-days: 14
