@@ -34,6 +34,16 @@ jobs:
           test -s "$PROJECT_DIR/config/package-solution.json"
           test -s "$PROJECT_DIR/src/webparts/kaptureWiki/KaptureWikiWebPart.manifest.json"
           test -s "$PROJECT_DIR/scripts/verify-sppkg.py"
+          # Remove the unintended yellow first-letter accent from the homepage search helper and fallback note.
+          cat >> "$PROJECT_DIR/src/webparts/kaptureWiki/components/KaptureWiki.module.scss" <<'SCSS'
+
+          /* KAPTURE_HOME_SEARCH_NOTE_FIRST_LETTER_COLOR_FIX */
+          .searchNote {
+            &::first-letter {
+              color: inherit !important;
+            }
+          }
+          SCSS
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Source archive extracted and required SPFx files found."
 
