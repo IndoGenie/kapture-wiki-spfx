@@ -37,7 +37,19 @@ jobs:
           # Inspect the exact homepage helper markup and related styles before applying the correction.
           echo '--- Homepage search helper markup ---'
           grep -n -C 5 -E 'Try searching|Full-text search is unavailable|searchNote' "$PROJECT_DIR/src/webparts/kaptureWiki/components/KaptureWiki.tsx" "$PROJECT_DIR/src/webparts/kaptureWiki/components/KaptureWiki.module.scss" || true
-          # Remove the unintended yellow first-letter accent from the homepage search helper and fallback note.
+          # Remove the original first-letter accent declaration itself; do not rely only on a later override.
+          python - "$PROJECT_DIR/src/webparts/kaptureWiki/components/KaptureWiki.module.scss" <<'PY'
+          from pathlib import Path
+          import sys
+          p = Path(sys.argv[1])
+          s = p.read_text()
+          old = '.searchNote:first-letter{color:var(--kapture-accent, #f4c65a)}'
+          if old not in s:
+              raise SystemExit('Expected original yellow .searchNote:first-letter rule was not found; refusing an unverified patch.')
+          s = s.replace(old, '.searchNote:first-letter{color:inherit}', 1)
+          p.write_text(s)
+          print('Replaced the original yellow first-letter rule at its source.')
+          PY
           cat >> "$PROJECT_DIR/src/webparts/kaptureWiki/components/KaptureWiki.module.scss" <<'SCSS'
 
           /* KAPTURE_HOME_SEARCH_NOTE_FIRST_LETTER_COLOR_FIX */
