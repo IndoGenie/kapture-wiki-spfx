@@ -34,6 +34,9 @@ jobs:
           test -s "$PROJECT_DIR/config/package-solution.json"
           test -s "$PROJECT_DIR/src/webparts/kaptureWiki/KaptureWikiWebPart.manifest.json"
           test -s "$PROJECT_DIR/scripts/verify-sppkg.py"
+          # Inspect the exact homepage helper markup and related styles before applying the correction.
+          echo '--- Homepage search helper markup ---'
+          grep -n -C 5 -E 'Try searching|Full-text search is unavailable|searchNote' "$PROJECT_DIR/src/webparts/kaptureWiki/components/KaptureWiki.tsx" "$PROJECT_DIR/src/webparts/kaptureWiki/components/KaptureWiki.module.scss" || true
           # Remove the unintended yellow first-letter accent from the homepage search helper and fallback note.
           cat >> "$PROJECT_DIR/src/webparts/kaptureWiki/components/KaptureWiki.module.scss" <<'SCSS'
 
