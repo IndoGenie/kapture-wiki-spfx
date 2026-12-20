@@ -108,7 +108,7 @@ jobs:
           set -euo pipefail
           cd "$PROJECT_DIR"
           npx gulp bundle --ship
-          test -d temp/deploy
+          test -d temp || { echo "::error::SPFx bundle did not create the temp build directory"; exit 1; }
 
       - name: 10 - Package SharePoint solution
         shell: bash
